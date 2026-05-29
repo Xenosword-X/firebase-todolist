@@ -8,13 +8,19 @@ const admin = require('firebase-admin')
 // 此檔案已加入 .gitignore，不會上傳至版控
 const serviceAccount = require('../../serviceAccountKey.json')
 
-// 初始化 Admin SDK（整個 Node.js 程序只需初始化一次）
-// credential：用服務帳號金鑰驗證身份
-// databaseURL：指定要連接的 Realtime Database 實例
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-  databaseURL: process.env.FIREBASE_DATABASE_URL,
-})
+// 快速失敗：如果環境變數未設定，立即丟出明確的錯誤訊息
+if (!process.env.FIREBASE_DATABASE_URL) {
+  throw new Error('Missing required env var: FIREBASE_DATABASE_URL')
+}
+
+// 防止重複初始化（例如測試中 jest.resetModules() 後重新 require）
+// admin.apps 是已初始化的 app 陣列，長度為 0 代表尚未初始化
+if (!admin.apps.length) {
+  admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount),
+    databaseURL: process.env.FIREBASE_DATABASE_URL,
+  })
+}
 
 // 取得 Realtime Database 實例，匯出供其他模組使用
 const db = admin.database()
