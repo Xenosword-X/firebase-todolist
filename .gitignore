@@ -1,0 +1,14 @@
+# 敏感資訊，絕對不進版控
+backend/serviceAccountKey.json
+backend/.env
+
+# Node.js 相依套件
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Vite 打包產物
+frontend/dist/
+
+# 視覺化輔助暫存
+.superpowers/
