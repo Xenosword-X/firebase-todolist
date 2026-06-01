@@ -1,7 +1,8 @@
-const express = require('express')
-const router = express.Router()
+import express from 'express'
 // 引入 Firebase Realtime Database 實例
-const db = require('../config/firebase')
+import db from '../config/firebase.js'
+
+const router = express.Router()
 
 // GET /api/todos — 取得所有 todos，依建立時間升冪排序
 router.get('/', async (req, res) => {
@@ -111,4 +112,4 @@ router.delete('/:id', async (req, res) => {
   }
 })
 
-module.exports = router
+export default router

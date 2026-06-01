@@ -1,12 +1,13 @@
-// 載入環境變數（必須在所有 require 之前執行）
-require('dotenv').config()
+// 載入環境變數（必須在所有 import 之前執行）
+import 'dotenv/config'
 
-const express = require('express')
+import express from 'express'
 // cors middleware：解決跨來源資源共享問題
 // Vue dev server（port 5173）呼叫 Express（port 3000）時，瀏覽器會先發 preflight 請求
 // 沒有 cors 設定的話，瀏覽器會擋下這些請求
-const cors = require('cors')
-const todosRouter = require('./routes/todos')
+import cors from 'cors'
+import { fileURLToPath } from 'url'
+import todosRouter from './routes/todos.js'
 
 const app = express()
 const PORT = process.env.PORT || 3000
@@ -25,13 +26,13 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' })
 })
 
-// 只有在直接執行此檔案時才啟動監聽（而非被 require 引入時）
-// 這樣測試用 require('../src/app') 時不會真的佔用 port
-if (require.main === module) {
+// ESM 沒有 require.main，改用 import.meta.url 與 process.argv[1] 比較
+// 只有直接執行此檔案時才啟動監聽，被 import 引入時不佔用 port
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   app.listen(PORT, () => {
     console.log(`伺服器已啟動，監聽 port ${PORT}`)
   })
 }
 
 // 匯出 app 供測試使用
-module.exports = app
+export default app

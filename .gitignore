@@ -1,5 +1,6 @@
 # 敏感資訊，絕對不進版控
 backend/serviceAccountKey.json
+backend/servicwAccountKey.json
 backend/.env
 
 # Node.js 相依套件

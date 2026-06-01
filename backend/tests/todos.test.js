@@ -1,27 +1,33 @@
 // supertest 讓我們無需啟動真實 port 就能測試 Express 路由
-const request = require('supertest')
+import request from 'supertest'
+// ESM 模式下 jest 不是全域物件，需明確 import
+import { jest } from '@jest/globals'
 
-// jest.mock 替換掉真實的 Firebase 模組，測試時不會真的連接 Firebase
-// 工廠函式回傳一個仿造的 db 物件，模擬 Firebase Admin SDK 的 API 形狀
-jest.mock('../src/config/firebase', () => {
-  // 模擬 push() 後拿到的 ref（帶有自動生成的 key 和 set 方法）
-  const mockPushRef = {
-    key: 'new-todo-id',            // Firebase 自動產生的唯一 ID
-    set: jest.fn().mockResolvedValue(), // set() 儲存資料，模擬成功（回傳 resolved Promise）
-  }
-  // 模擬 db.ref('/todos') 或 db.ref('/todos/-id1') 等回傳的 ref 物件
-  const mockRef = {
-    once: jest.fn(),                               // 讀取資料
-    push: jest.fn().mockReturnValue(mockPushRef),  // 建立新節點
-    update: jest.fn().mockResolvedValue(),         // 更新資料
-    remove: jest.fn().mockResolvedValue(),         // 刪除資料
-  }
-  // db.ref() 不論傳入什麼路徑，都回傳同一個 mockRef（簡化測試）
-  return { ref: jest.fn().mockReturnValue(mockRef) }
-})
+// ── ESM Mock 設定 ───────────────────────────────────────────────────────────
+// ESM 不能用 jest.mock()，改用 jest.unstable_mockModule()
+// 必須在任何 import 該模組（或依賴它的模組）之前呼叫
 
-const app = require('../src/app')
-const db = require('../src/config/firebase')
+// 先宣告 mock 物件，factory 是 lazy 呼叫的，所以這裡定義沒問題
+const mockPushRef = {
+  key: 'new-todo-id',
+  set: jest.fn().mockResolvedValue(),
+}
+const mockRef = {
+  once: jest.fn(),
+  push: jest.fn().mockReturnValue(mockPushRef),
+  update: jest.fn().mockResolvedValue(),
+  remove: jest.fn().mockResolvedValue(),
+}
+
+// 注意：ESM mock 的 factory 必須回傳含 default 屬性的物件（模擬 export default）
+jest.unstable_mockModule('../src/config/firebase.js', () => ({
+  default: { ref: jest.fn().mockReturnValue(mockRef) },
+}))
+
+// 必須在 mock 設定完成後才動態 import，確保 app 拿到的是 mock 版本的 firebase
+// ESM 支援頂層 await（Top-level await），不需包在 async function 裡
+const { default: app } = await import('../src/app.js')
+const { default: db } = await import('../src/config/firebase.js')
 
 // ==================== GET /api/todos ====================
 describe('GET /api/todos', () => {
@@ -70,7 +76,7 @@ describe('POST /api/todos', () => {
       .send({ title: '買牛奶', dueDate: '2026-05-31' })
 
     expect(res.status).toBe(201)
-    expect(res.body.id).toBe('new-todo-id')   // 來自 mockPushRef.key
+    expect(res.body.id).toBe('new-todo-id')
     expect(res.body.title).toBe('買牛奶')
     expect(res.body.completed).toBe(false)
     expect(res.body.dueDate).toBe('2026-05-31')
@@ -115,12 +121,11 @@ describe('PATCH /api/todos/:id', () => {
 
     expect(res.status).toBe(200)
     expect(res.body.id).toBe('-id1')
-    expect(res.body.completed).toBe(true)   // 已更新
-    expect(res.body.title).toBe('買牛奶')   // 原有欄位保留
+    expect(res.body.completed).toBe(true)
+    expect(res.body.title).toBe('買牛奶')
   })
 
   test('todo 不存在時回傳 404', async () => {
-    // 模擬 Firebase 查無此 id
     db.ref().once.mockResolvedValue({ exists: () => false, val: () => null })
 
     const res = await request(app)
@@ -139,14 +144,12 @@ describe('DELETE /api/todos/:id', () => {
   })
 
   test('成功刪除 todo，回傳成功訊息', async () => {
-    // 模擬 todo 存在
     db.ref().once.mockResolvedValue({ exists: () => true })
 
     const res = await request(app).delete('/api/todos/-id1')
 
     expect(res.status).toBe(200)
     expect(res.body.message).toBe('Todo deleted')
-    // 確認 remove() 有被呼叫
     expect(db.ref().remove).toHaveBeenCalled()
   })
 
